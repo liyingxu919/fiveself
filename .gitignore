@@ -19,3 +19,4 @@
 *.tsbuildinfo
 *.local
 .env
+.vercel

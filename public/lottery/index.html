@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>热号跟注 · 彩票助手</title>
+<link rel="stylesheet" href="/lottery/css/style.css">
+</head>
+<body>
+<div class="toast" id="toast"></div>
+<div class="container">
+
+<div class="header">
+  <h1>热号跟注 · 彩票助手</h1>
+  <div class="sub">热号动量 · 趋势跟号 · 不追冷门只跟热（与发财选号反着来）</div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs" id="tabs">
+  <div class="tab active" data-lotto="dlt">大乐透</div>
+  <div class="tab" data-lotto="ssq">双色球</div>
+  <div class="tab" data-lotto="qxc">七星彩</div>
+  <div class="tab" data-lotto="kl8">快乐8</div>
+</div>
+
+<!-- KL8 Select Mode -->
+<div id="kl8Section" style="display:none;margin-bottom:12px">
+  <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">
+    <span style="font-size:12px;color:var(--dim)">玩法：</span>
+    <div id="kl8Modes" style="display:flex;gap:6px">
+      <button class="btn-select-mode" data-mode="8">选8</button>
+      <button class="btn-select-mode" data-mode="9">选9</button>
+      <button class="btn-select-mode active" data-mode="10">选10</button>
+    </div>
+    <span style="font-size:11px;color:var(--dim)">（<span id="kl8ModeLabel">选10</span> · 点击下方号码手动选号，或随机生成）</span>
+    <button class="btn btn-outline btn-sm" id="kl8Clear" style="margin-left:4px">清空选择</button>
+  </div>
+  <div class="kl8-grid" id="kl8Grid" style="margin-top:10px"></div>
+</div>
+
+<!-- Random Picker -->
+<div class="card">
+  <h2>随机生成号码 &nbsp;<span id="nextDrawLabel" style="font-size:12px;color:var(--gold);font-weight:400"></span></h2>
+  <div class="balls-row" id="ballsRow"></div>
+  <div id="analysisInline" style="display:none;margin-top:12px"></div>
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="genOne()">随机一注</button>
+    <button class="btn btn-outline" onclick="genMulti(5)">生成五注</button>
+    <button class="btn btn-outline btn-sm" onclick="genMulti(10)">生成十注</button>
+    <button class="btn btn-copy btn-sm" id="btnCopyOne" style="display:none" onclick="copyCurrent()">复制</button>
+    <button class="btn btn-save btn-sm" id="btnSaveOne" style="display:none" onclick="saveCurrent()">保存</button>
+  </div>
+</div>
+
+<!-- Multi notes -->
+<div class="notes-row" id="multiNotes"></div>
+
+<!-- Stats -->
+<div class="stats-row">
+  <div class="stat-box"><div class="label">今日</div><div class="value" id="todayDate" style="color:var(--gold2);font-size:13px">--</div></div>
+  <div class="stat-box"><div class="label">数据</div><div class="value" id="lastUpdate" style="color:var(--green);font-size:11px">就绪</div></div>
+  <div class="stat-box"><div class="label">下期</div><div class="value" id="nextDraw" style="color:var(--fire);font-size:12px">--</div></div>
+</div>
+
+<!-- Saved sets -->
+<div class="card" style="margin-bottom:12px">
+  <h2>已保存号码 & 自动兑奖</h2>
+  <div id="savedSetsList"><div style="text-align:center;color:var(--dim);font-size:12px;padding:14px">生成号码后点击 保存，开奖后自动兑奖</div></div>
+  <div style="text-align:center;margin-top:6px">
+    <button class="btn btn-outline btn-sm" onclick="checkAllSaved()" id="btnCheckAll" style="display:none">重新兑奖</button>
+    <button class="btn btn-outline btn-sm" onclick="clearSaved()" id="btnClear" style="display:none;margin-left:6px">清空</button>
+  </div>
+</div>
+
+<!-- History -->
+<div class="card">
+  <h2>最近开奖</h2>
+  <div style="overflow-x:auto">
+    <table class="history-table">
+      <thead><tr id="historyHead"></tr></thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="update-info">
+  <button class="btn-refresh" onclick="refreshData()">联网更新</button>
+  数据来源：中国体彩/福彩官方 · 按空格键快速摇号
+</div>
+
+</div><!-- container -->
+
+<script src="/lottery/js/analysis-engine.js"></script>
+<script src="/lottery/js/app.js"></script>
+</body>
+</html>
