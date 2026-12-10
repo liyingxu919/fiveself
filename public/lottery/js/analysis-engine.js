@@ -668,6 +668,103 @@ function predictQXC(history) {
   return { front, back: [back], analysis: a };
 }
 
+// ═══ 江苏7位数：按位热号动量（7位均0-9，可重复） ═══
+function analyzeQWS(history) {
+  const h = history.slice(-200);
+  const posFreq = [], posMiss = [];
+  for (let p = 0; p < 7; p++) {
+    const freq = {}, last = {};
+    for (let d = 0; d <= 9; d++) { freq[d] = 0; last[d] = -1; }
+    for (let idx = 0; idx < h.length; idx++) {
+      const val = h[idx].front[p];
+      if (val !== undefined) { freq[val]++; last[val] = idx; }
+    }
+    const miss = {};
+    for (let d = 0; d <= 9; d++) miss[d] = last[d] >= 0 ? h.length - 1 - last[d] : h.length;
+    posFreq.push(freq); posMiss.push(miss);
+  }
+
+  const globalFreq = {};
+  for (let d = 0; d <= 9; d++) globalFreq[d] = 0;
+  h.forEach(r => r.front.forEach(d => globalFreq[d]++));
+  const globEntries = Object.entries(globalFreq).map(([k, v]) => ({ digit: parseInt(k), count: v }));
+  globEntries.sort((a, b) => b.count - a.count);
+  const hotDigits = new Set(globEntries.slice(0, 3).map(e => e.digit));
+  const coldDigits = new Set(globEntries.slice(-3).map(e => e.digit));
+
+  const posCorr = {};
+  for (let i = 0; i < 7; i++) {
+    for (let j = i + 1; j < 7; j++) {
+      let sameCount = 0;
+      h.forEach(r => { if (r.front[i] === r.front[j]) sameCount++; });
+      posCorr[`${i}-${j}`] = sameCount / Math.max(1, h.length);
+    }
+  }
+
+  const posTrans = [];
+  for (let p = 0; p < 7; p++) {
+    const trans = {};
+    for (let d = 0; d <= 9; d++) trans[d] = {};
+    for (let idx = 1; idx < h.length; idx++) {
+      const prev = h[idx - 1].front[p], curr = h[idx].front[p];
+      if (prev !== undefined && curr !== undefined) {
+        trans[prev][curr] = (trans[prev][curr] || 0) + 1;
+      }
+    }
+    posTrans.push(trans);
+  }
+
+  const posPeriods = [];
+  for (let p = 0; p < 7; p++) {
+    const periods = {};
+    for (let d = 0; d <= 9; d++) {
+      const gaps = [];
+      let lastIdx = -1;
+      for (let idx = 0; idx < h.length; idx++) {
+        if (h[idx].front[p] === d) {
+          if (lastIdx >= 0) gaps.push(idx - lastIdx);
+          lastIdx = idx;
+        }
+      }
+      if (gaps.length >= 3) {
+        const avgGap = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+        const variance = gaps.reduce((s, g) => s + (g - avgGap) ** 2, 0) / gaps.length;
+        const regularity = 1 / (1 + Math.sqrt(variance) / Math.max(1, avgGap));
+        const currentGap = h.length - 1 - lastIdx;
+        periods[d] = { avgGap, regularity, currentGap, phase: currentGap / Math.max(1, avgGap) };
+      }
+    }
+    posPeriods.push(periods);
+  }
+
+  return { posFreq, posMiss, globalFreq, hotDigits, coldDigits, posCorr, totalDraws: h.length, posTrans, posPeriods };
+}
+
+function predictQWS(history) {
+  const a = analyzeQWS(history);
+  const lastDraw = history.length ? history[history.length - 1] : null;
+  const front = [];
+
+  for (let p = 0; p < 7; p++) {
+    const prevDigit = lastDraw ? lastDraw.front[p] : null;
+    const transRow = prevDigit !== null && prevDigit !== undefined ? (a.posTrans[p][prevDigit] || {}) : {};
+    const transTotal = Object.values(transRow).reduce((s, v) => s + v, 0);
+
+    const entries = [];
+    for (let d = 0; d <= 9; d++) {
+      const freqW = (a.posFreq[p][d] || 0) / Math.max(1, a.totalDraws);
+      let w = freqW * 0.55;
+      if (a.hotDigits.has(d)) w += 0.35;
+      w += ((transRow[d] || 0) / Math.max(1, transTotal)) * 0.35;
+      w += periodicityScore(a.posPeriods[p][d]) * 0.2;
+      entries.push({ num: d, weight: w + Math.random() * 0.4 });
+    }
+    front.push(hotPick(entries, 1)[0].num);
+  }
+
+  return { front, back: [], analysis: a };
+}
+
 // ═══ 快乐8分析+预测（增强版） ═══
 function analyzeKL8(history) {
   const h = history.slice(-200);

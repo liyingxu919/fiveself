@@ -98,6 +98,20 @@ function parseKL8(html: string) {
   return draws.slice(-200);
 }
 
+function parseQWS(xml: string) {
+  const draws: any[] = [];
+  const rowRegex = /<row expect="(\d+)" opencode="([\d,]+)" opentime="([\d-]+)/g;
+  let match;
+  while ((match = rowRegex.exec(xml)) !== null) {
+    const front = match[2].split(",").map(Number);
+    if (front.length === 7 && front.every((n) => n >= 0 && n <= 9)) {
+      draws.push({ issue: match[1], date: match[3], front, back: [] });
+    }
+  }
+  draws.sort((a: any, b: any) => parseInt(a.issue) - parseInt(b.issue));
+  return draws.slice(-200);
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const type = searchParams.get("type") || "ssq";
@@ -115,6 +129,10 @@ export async function GET(request: Request) {
       case "qxc": {
         const html = await fetch500("https://datachart.500.com/qxc/zoushi/newinc/jbzs.php?expect=200");
         return NextResponse.json(parseQXC(html));
+      }
+      case "qws": {
+        const xml = await fetch500("https://www.500.com/static/info/kaijiang/xml/js7ws/list.xml");
+        return NextResponse.json(parseQWS(xml));
       }
       case "kl8": {
         const html = await fetch500("https://datachart.500.com/kl8/zoushi/newinc/jbzs_redblue.php?expect=200");

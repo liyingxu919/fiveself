@@ -25,6 +25,14 @@ const TYPES = {
     backCount: 1, backMax: 14, backMin: 0,
     drawDays: [0, 2, 5],
   },
+  qws: {
+    name: '7位数', short: '7位数', icon: '💎',
+    frontName: '号码', backName: null,
+    frontCount: 7, frontMax: 9, frontMin: 0,
+    backCount: 0, backMax: 0, backMin: 0,
+    drawDays: [0, 2, 4, 5], // 江苏体彩7位数：每周二、四、五、日开奖
+    maxSeq: 212,
+  },
   kl8: {
     name: '快乐8', short: '快乐8', icon: '🎰',
     frontName: '开奖号', backName: null,
@@ -47,6 +55,9 @@ const PRIZE_TABLES = {
   qxc: [[7,0,'一等奖'],[6,0,'二等奖'],[5,0,'三等奖'],[4,0,'四等奖'],[3,0,'五等奖'],[2,0,'六等奖'],[1,0,'七等奖']],
 };
 
+// 江苏7位数：同位置连续相同位数兑奖（官方规则）
+const QWS_PRIZE = { 7: '特等奖', 6: '一等奖', 5: '二等奖', 4: '三等奖', 3: '四等奖', 2: '五等奖' };
+
 // ═══ State ═══
 let currentType = 'dlt';
 let history = [];
@@ -58,7 +69,7 @@ let kl8ManualSelected = new Set();
 // Storage version - bump to clear stale cached data
 const STORAGE_VER = 3;
 if (localStorage.getItem('lottery2_ver') !== String(STORAGE_VER)) {
-  ['dlt','ssq','qxc','kl8'].forEach(t => {
+  ['dlt','ssq','qxc','qws','kl8'].forEach(t => {
     localStorage.removeItem('lottery2_' + t + '_history');
     localStorage.removeItem('lottery2_' + t + '_saved');
   });
@@ -166,7 +177,7 @@ function getNextDrawInfo() {
   let seq = parseInt(rawIssue.slice(yDigits));
   for (let i = 0; i <= skipped; i++) {
     seq++;
-    if (seq > 180) { seq = 1; year++; }
+    if (seq > (c.maxSeq || 180)) { seq = 1; year++; }
   }
   const nextIssue = len === 7
     ? String(year) + String(seq).padStart(sDigits, '0')
@@ -209,6 +220,10 @@ function generateSet() {
   }
   if (currentType === 'qxc') {
     const r = predictQXC(history);
+    return { front: r.front, back: r.back, analysis: r.analysis };
+  }
+  if (currentType === 'qws') {
+    const r = predictQWS(history);
     return { front: r.front, back: r.back, analysis: r.analysis };
   }
   // 大乐透
@@ -282,7 +297,7 @@ function renderBalls(front, back, rolling = false) {
     for (const n of front) {
       h += '<div class="ball kl8' + (rolling ? ' rolling' : '') + '">' + n + '</div>';
     }
-  } else if (currentType === 'qxc') {
+  } else if (currentType === 'qxc' || currentType === 'qws') {
     for (const n of front) {
       h += '<div class="ball qxc' + (rolling ? ' rolling' : '') + '">' + n + '</div>';
     }
@@ -317,7 +332,7 @@ function renderAnalysisPanel(set) {
     renderKL8Analysis(set, container);
     return;
   }
-  if (currentType === 'qxc') {
+  if (currentType === 'qxc' || currentType === 'qws') {
     renderQXCAnalysis(set, container);
     return;
   }
@@ -396,7 +411,7 @@ function renderAnalysisPanel(set) {
 }
 
 function renderQXCAnalysis(set, container) {
-  const a = set.analysis || analyzeQXC(history);
+  const a = set.analysis || (currentType === 'qws' ? analyzeQWS(history) : analyzeQXC(history));
   const front = set.front;
   const back = set.back;
 
@@ -491,7 +506,7 @@ function renderMultiNotes(sets) {
     let numStr;
     if (c.selectModes) {
       numStr = s.front.join(' ');
-    } else if (currentType === 'qxc') {
+    } else if (currentType === 'qxc' || currentType === 'qws') {
       const f = s.front.map(n => '<span class="mini-ball qxc">' + n + '</span>').join('');
       const b = s.back.map(n => '<span class="mini-ball qxc back">' + n + '</span>').join('');
       numStr = f + (b ? '<span style="color:#555;margin:0 4px">|</span>' + b : '');
@@ -531,7 +546,7 @@ function renderHistoryTable() {
 
   tbody.innerHTML = recent.map(r => {
     let fh, bh;
-    if (currentType === 'qxc') {
+    if (currentType === 'qxc' || currentType === 'qws') {
       fh = r.front.map(n => '<span class="mini-ball qxc">' + n + '</span>').join('');
       bh = showBack ? '<td>' + r.back.map(n => '<span class="mini-ball qxc back">' + n + '</span>').join('') + '</td>' : '';
     } else {
@@ -565,7 +580,7 @@ function renderSavedSets() {
     let numStr;
     if (c.selectModes) {
       numStr = s.front.join(' ');
-    } else if (currentType === 'qxc') {
+    } else if (currentType === 'qxc' || currentType === 'qws') {
       const f = s.front.map(n => String(n)).join(' ');
       const b = s.back.map(n => String(n)).join(' ');
       numStr = '<span style="color:var(--earth)">' + f + '</span>' + (b ? '<span style="color:#aaa"> + </span><span style="color:var(--fire)">' + b + '</span>' : '');
@@ -584,14 +599,14 @@ function renderSavedSets() {
       if (c.selectModes) {
         detail = '<span class="match-detail"><span class="hit">命中' + s.hit + '个</span> | ' + s.targetIssue + '期</span>';
       } else {
-        detail = '<span class="match-detail"><span class="hit">前中' + s.frontMatch + '</span>' + (s.backMatch !== undefined ? ' <span class="hit">后中' + s.backMatch + '</span>' : '') + ' | ' + s.targetIssue + '期</span>';
+        detail = '<span class="match-detail"><span class="hit">' + (currentType === 'qws' ? '连中' : '前中') + s.frontMatch + '</span>' + (s.backMatch !== undefined ? ' <span class="hit">后中' + s.backMatch + '</span>' : '') + ' | ' + s.targetIssue + '期</span>';
       }
     } else {
       badge = '<span class="prize-badge prize-lose">未中奖</span>';
       if (c.selectModes) {
         detail = '<span class="match-detail">命中<span class="miss">' + (s.hit || 0) + '</span>个 | ' + s.targetIssue + '期</span>';
       } else {
-        detail = '<span class="match-detail">前中<span class="miss">' + (s.frontMatch || 0) + '</span>' + (s.backMatch !== undefined ? ' 后中<span class="miss">' + s.backMatch + '</span>' : '') + ' | ' + s.targetIssue + '期</span>';
+        detail = '<span class="match-detail">' + (currentType === 'qws' ? '连中' : '前中') + '<span class="miss">' + (s.frontMatch || 0) + '</span>' + (s.backMatch !== undefined ? ' 后中<span class="miss">' + s.backMatch + '</span>' : '') + ' | ' + s.targetIssue + '期</span>';
       }
     }
 
@@ -652,6 +667,16 @@ function checkOne(s) {
     return { ...s, status: table[hit] ? 'win' : 'lose', hit, prize: table[hit] || null };
   }
 
+  if (currentType === 'qws') {
+    let run = 0, best = 0;
+    for (let i = 0; i < 7; i++) {
+      if (s.front[i] === draw.front[i]) { run++; if (run > best) best = run; }
+      else run = 0;
+    }
+    const prize = QWS_PRIZE[best] || null;
+    return { ...s, status: prize ? 'win' : 'lose', frontMatch: best, prize };
+  }
+
   const fm = s.front.filter(n => draw.front.includes(n)).length;
   const bm = s.back.filter(n => draw.back.includes(n)).length;
   const table = PRIZE_TABLES[currentType] || [];
@@ -694,7 +719,7 @@ function clearSaved() {
 function fmtSet(s) {
   const c = cfg();
   if (c.selectModes) return s.front.join(' ');
-  if (currentType === 'qxc') {
+  if (currentType === 'qxc' || currentType === 'qws') {
     const f = s.front.join('');
     const b = s.back.length ? '+' + s.back[0] : '';
     return f + b;
